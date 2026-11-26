@@ -25,6 +25,7 @@ import { algoLabel, algoNote } from './lib/params.js';
 import { eventName, accountId, accountTitle, docLocation } from './lib/cardfields.js';
 import { clip, idList } from './lib/pilltext.js';
 import { isSameSiteUrl } from './lib/domain.js';
+import { routeByPageUrl } from './lib/pageroute.js';
 
 const recordBtn = document.getElementById('recordBtn');
 const clearBtn  = document.getElementById('clearBtn');
@@ -1509,7 +1510,8 @@ function ingestRequest(req, ts, source) {
   const block = currentBlock();
   const recs = parseRequest(req.url, req.postData, block.navUrl);
   if (recs) {
-    for (const r of recs) { r._source = source; commitRecord(block, r, req, ts); }
+    const routed = routeRecords(block, recs, (navUrl) => parseRequest(req.url, req.postData, navUrl));
+    for (const [b, r] of routed) { r._source = source; commitRecord(b, r, req, ts); }
     return;
   }
   // Meta pixel-init signal (silent-pixel detection): the config fetch is not a
@@ -1527,7 +1529,12 @@ function ingestRequest(req, ts, source) {
   // block is resolved when the decode settles (it takes ~ms).
   if (state.record.linkedin && isLinkedInWaRequest(req.url)) {
     parseLinkedInWaRequest(req.url, req.postData)
-      .then(rec => { if (rec) { rec._source = source; commitRecord(currentBlock(), rec, req, ts); } })
+      .then(rec => {
+        if (!rec) return;
+        const [[b, r]] = routeRecords(currentBlock(), [rec]);
+        r._source = source;
+        commitRecord(b, r, req, ts);
+      })
       .catch(() => {});
     return;
   }
@@ -1580,12 +1587,12 @@ function decodeTaggrsAndCommit(block, req, ts, source, key) {
       if (!dec) return;
       const recs = parseRequest(dec.url, dec.postData, block.navUrl);   // respects per-provider capture switches
       if (!recs) return;
-      for (const r of recs) {
+      for (const [b, r] of routeRecords(block, recs, (navUrl) => parseRequest(dec.url, dec.postData, navUrl))) {
         r._source = source;
         r._taggrs = { host: dec.host, clientId: dec.clientId, endpoint: dec.endpoint, cipherU: dec.cipherU, cipherB: dec.cipherB };
         // Pass the opaque envelope endpoint as the "original" so the detail shows
         // the encrypted destination; effectiveUrl already holds the decrypted URL.
-        commitRecord(block, r, { url: dec.endpoint, method: dec.method, postData: dec.postData }, ts);
+        commitRecord(b, r, { url: dec.endpoint, method: dec.method, postData: dec.postData }, ts);
       }
     })
     .catch(() => { /* wrong key / auth-tag failure → not decodable, drop silently */ });
@@ -1597,6 +1604,22 @@ function flushTaggrsPending(host) {
   if (!q || !q.length || !key) return;
   state.taggrsPending[host] = [];
   for (const p of q) decodeTaggrsAndCommit(p.block, p.req, p.ts, p.source, key);
+}
+
+// A late hit (pagehide beacon, final user_engagement) finishes after onNavigated
+// opened the next block; route it back by the page URL it reports. Records moved
+// to the previous block are re-parsed against that page's URL, because the
+// first-party verdict depends on it.
+function routeRecords(block, recs, reparse) {
+  const i = state.blocks.indexOf(block);
+  const prev = i > 0 ? state.blocks[i - 1] : null;
+  if (!prev) return recs.map(r => [block, r]);
+  let again;
+  return recs.map((r, k) => {
+    if (routeByPageUrl(docLocation(r), block.navUrl, prev.navUrl) !== 'previous') return [block, r];
+    if (reparse && again === undefined) again = reparse(prev.navUrl) || [];
+    return [prev, (again && again[k]) || r];
+  });
 }
 
 // Stamp, transport-collapse and append a parsed record. Shared by the synchronous
