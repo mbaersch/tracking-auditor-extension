@@ -181,7 +181,8 @@ GitHub Actions runs `npm test` and this comparison on every push and pull reques
 
 ## Changelog
 
-unreleased
+v1.3.0
+- Late hits land on the page they belong to: a `pagehide` beacon (Bing UET), a final GA4 `user_engagement` / `scroll` and similar hits finish only after the next page has loaded, so they used to show up under the following page. A hit whose own page URL (`dl`, `p`, or the URL in the payload) matches the previous page and not the current one now goes back to the previous page's block. When the URL doesn't decide it (a reload of the same URL, no URL in the hit), the hit stays where it arrived.
 - **JENTIS** (off by default): recognised by its request body (`{ client, cmd, data: [ … ] }` with a `documentType` per document), since every instance runs on a random subdomain. One card per event or consent document; user and session documents ride along in every request and get none. The card is named after the pushed command (`pageview`, `order` …), the `event_name` of a custom event, or the client's own `pluginid` (scroll, engagement, new user / session). Consent per vendor (granted / denied / `ncm`) is shown as pills and a table. Events sent before the consent decision arrive again with the same id after it — they fold into one card (`sent ×2`). E-commerce commands carry values only if the site's JENTIS container maps them; otherwise just the command arrives, and the card says so. Containers that do map them send products column-wise (one `product_*` array per field); the card zips them back into items (`items ×N`, a products table with name, id, price and every other non-empty field).
 
 v1.2.0

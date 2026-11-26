@@ -18,6 +18,10 @@ unhiding anything.
 Changelog:
 -----------------
 
+v1.3.0
+- New service: JENTIS (default "off"). It runs on a random subdomain per site, so it is recognized by its request body instead. One card per event or consent document, consent per vendor as pills, and events resent after the consent decision fold into one card. Products sent column-wise are zipped back into readable items.
+- Late hits now land on the page they belong to: a pagehide beacon or a final GA4 user_engagement that finishes after the next page loaded is moved back to the previous page when its own page URL says so.
+
 v1.2.0
 - Hits that were missed entirely are now recognized: Meta events sent as multipart POST (e.g. a Purchase with user data), Reddit's newer POST to /rp, LinkedIn /wa/ beacons without gzip, and the short Google Ads conversion path of a Google tag gateway.
 - GA4 and Meta now show value, currency and transaction / order id like the other services.
