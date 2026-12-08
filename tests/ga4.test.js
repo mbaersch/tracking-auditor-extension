@@ -11,7 +11,7 @@ import {
   parseGa4Products,
   ga4PiiFields,
 } from '../lib/ga4.js';
-import { docLocation } from '../lib/cardfields.js';
+import { docLocation, eventName } from '../lib/cardfields.js';
 
 const b64 = (s) => Buffer.from(s).toString('base64');
 
@@ -58,6 +58,18 @@ test('collect on a non-Google host without a page URL cannot claim first-party',
   const r = parseGa4Request('https://sgtm.example.com/g/collect?v=2&tid=G-ABC1234XYZ&en=purchase', null);
   assert.ok(r);
   assert.equal(r.transport, 'unknown');
+});
+
+test('Google Signals ping on stats.g.doubleclick.net is labelled, not "(no event name)"', () => {
+  // Real hit captured on tiershop.de (GA4 tag with Google Signals on).
+  const url = 'https://stats.g.doubleclick.net/g/collect?v=2&tid=G-5KMZCT44NQ&cid=1924000201.1792590689&gtm=45He6c71h1v78964370za208zd78964370xf1&rcb=3&aip=1&dma=1&dma_cps=a&gcs=G111&gcd=13r3r3r2r5l1&npa=0&frm=0&tag_exp=0~115938466~115938469~120385422~121049589';
+  const r = parseGa4Request(url, null, 'https://www.tiershop.de/');
+  assert.ok(r);
+  assert.equal(r.transport, 'signals');
+  assert.equal(r.tid, 'G-5KMZCT44NQ');
+  assert.equal(r.en, null);
+  assert.equal(eventName(r), 'Google Signals ping');
+  assert.equal(r.consent.adStorage, 'granted');
 });
 
 test('plaintext custom path (cryptic path, plain params)', () => {

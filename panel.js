@@ -124,6 +124,7 @@ function formatTime(d) {
 // 'unknown' get none: standard is the plain vendor path, and 'unknown' is an
 // unconfirmed transport we deliberately do NOT label (it may change tomorrow).
 const GA4_TRANSPORT_SUB = {
+  'signals':     { cls: 'pill-event',  label: 'Google Signals', tip: 'GA4 tag → stats.g.doubleclick.net/g/collect: Google Signals ping (remarketing / cross-device), not an event' },
   'first-party': { cls: 'pill-custom', label: 'first-party', tip: 'sGTM / Tag Gateway on the site’s own registrable domain (page eTLD+1 == host eTLD+1)' },
   'stape-b64':   { cls: 'pill-stape',  label: 'Stape b64',   tip: 'Stape Custom Loader — GA4 path was base64-encoded inside the request URL' },
   'custom-path': { cls: 'pill-custom', label: 'Custom path',  tip: 'Custom delivery path without a standard /collect segment' },
