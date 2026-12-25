@@ -186,3 +186,9 @@ test('eventId: dedup flag and id on page view and conversion; absent → no dedu
   assert.equal(ohne.eventId, null);
   assert.equal(ohne.flags.dedup, false);
 });
+
+test('/wa/ gzip body that unpacks to more than 5 MB is rejected', async () => {
+  const wa = (n) => ({ text: gzipSync(JSON.stringify({ pids: [1], signalType: 'CLICK', url: 'x'.repeat(n) })).toString('base64') });
+  assert.equal(await parseLinkedInWaRequest(WA_URL, wa(20 * 1024 * 1024)), null);
+  assert.equal((await parseLinkedInWaRequest(WA_URL, wa(1024 * 1024))).pid, '1');
+});

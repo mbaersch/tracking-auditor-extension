@@ -192,3 +192,19 @@ test('cd[value]/cd[currency] become the normalized revenue, plus order id and co
   assert.equal(r.contentIds, '["SKU-1"]');
   assert.equal(parseMetaRequest('https://www.facebook.com/tr/?id=1&ev=PageView', null).revenue, null);
 });
+
+test('advanced matching: plaintext in any slot is reported as not hashed, empty slots are ignored', () => {
+  const H = 'a'.repeat(64);
+  const ud = extractMetaUserData({
+    'ud[em]': 'max@example.com', 'aud[em]': H, 'cud[em]': '***@*******.***',
+    'ud[ph]': H, 'aud[fn]': H, 'ud[fn]': 'max',
+    'ud[ln]': '', 'cud[ct]': '******',
+  }, null);
+  const state = (f) => [f.hashed, f.algo, f.plain];
+  assert.deepEqual(state(ud.em), [false, null, true]);
+  assert.deepEqual(state(ud.fn), [false, null, true]);   // slot order does not matter
+  assert.deepEqual(state(ud.ph), [true, 'sha256', false]);
+  assert.deepEqual(state(ud.ct), [false, null, false]);  // mask only: neither hash nor plaintext
+  assert.equal(ud.ln, undefined);
+  assert.equal(ud.em.mask, '***@*******.***');
+});

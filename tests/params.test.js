@@ -67,3 +67,21 @@ test('extractParams reads multipart/form-data bodies, first value wins', async (
   assert.deepEqual(bodyParams, { ev: 'Purchase', dl: 'https://a.example/?x=1&y=2' });
   assert.equal(parseMultipart('ev=Purchase&id=1'), null);
 });
+
+test('parseMultipart: empty and multi-line values, further headers, parts without a name', async () => {
+  const { parseMultipart } = await import('../lib/params.js');
+  const part = (head, value) => `--b\r\n${head}\r\n\r\n${value}\r\n`;
+  const cd = (name) => `Content-Disposition: form-data; name="${name}"`;
+  const body = part(cd('leer'), '') + part(cd('lang'), 'a\r\n\r\nb\r\n') + part(`Content-Type: text/plain\r\n${cd('typ')}; filename="x"`, '1')
+    + part('Content-Type: text/plain', 'ohne Namen') + part(cd('toString'), '2') + '--b--\r\n';
+  assert.deepEqual(parseMultipart(body), { leer: '', lang: 'a\r\n\r\nb\r\n', typ: '1', toString: '2' });
+  assert.deepEqual(parseMultipart(body.replaceAll('\r\n', '\n')), { leer: '', lang: 'a\n\nb\n', typ: '1', toString: '2' });
+});
+
+test('parseMultipart: repeated headers do not slow it down', async () => {
+  const { parseMultipart } = await import('../lib/params.js');
+  const start = performance.now();
+  parseMultipart('--b\r\n' + 'Content-Disposition: form-data; name="a"\r\n'.repeat(25_000));   // 1 MB
+  parseMultipart('--b\r\n' + 'Content-Disposition: form-data; name="a\r\n'.repeat(25_000) + '\r\nx');
+  assert.ok(performance.now() - start < 1000);
+});
