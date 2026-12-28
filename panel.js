@@ -18,6 +18,7 @@ import { parseOutbrainRequest } from './lib/outbrain.js';
 import { parseAwinRequest } from './lib/awin.js';
 import { parseOpenAiRequest } from './lib/openai.js';
 import { parseJentisRequest } from './lib/jentis.js';
+import { parseSeznamRequest } from './lib/seznam.js';
 import { isServiceWorkerPhantom, isTagGatewaySwIframe } from './lib/har.js';
 import { isTaggrsRequest, decodeTaggrsRequest, looksLikeTaggrsLoader, extractTaggrsKey } from './lib/taggrs.js';
 import { parseStapeDataClient } from './lib/stapedata.js';
@@ -61,6 +62,7 @@ const PARSERS = [
   // Returns one record per event: the oaiq SDK batches several measure() calls
   // into a single POST.
   { id: 'openai', parse: parseOpenAiRequest },
+  { id: 'seznam', parse: parseSeznamRequest },
   // Claimed by body signature, not URL (random subdomain per instance); one
   // record per event/consent document in the batch.
   { id: 'jentis', parse: parseJentisRequest },
@@ -74,8 +76,8 @@ const state = {
   // the stream with retargeting/native-ads pills — the user opts in per service.
   // On update these keys are absent from stored settings, so this false default
   // wins (loadSettings only Object.assigns the keys a user actually saved).
-  record: { ga4: true, meta: true, uet: true, tiktok: true, pinterest: true, googleads: true, floodlight: true, linkedin: true, reddit: true, snapchat: true, hubspot: true, openai: true, criteo: false, taboola: false, outbrain: false, awin: false, jentis: false },
-  filter: { ga4: true, meta: true, uet: true, tiktok: true, pinterest: true, googleads: true, floodlight: true, linkedin: true, reddit: true, snapchat: true, hubspot: true, openai: true, criteo: true, taboola: true, outbrain: true, awin: true, jentis: true, text: '' }, // display filter (the "out" side)
+  record: { ga4: true, meta: true, uet: true, tiktok: true, pinterest: true, googleads: true, floodlight: true, linkedin: true, reddit: true, snapchat: true, hubspot: true, openai: true, criteo: false, taboola: false, outbrain: false, awin: false, seznam: false, jentis: false },
+  filter: { ga4: true, meta: true, uet: true, tiktok: true, pinterest: true, googleads: true, floodlight: true, linkedin: true, reddit: true, snapchat: true, hubspot: true, openai: true, criteo: true, taboola: true, outbrain: true, awin: true, seznam: true, jentis: true, text: '' }, // display filter (the "out" side)
   seen: new Set(),                                         // providers that actually appeared in the current capture (drives filter pills for since-disabled/imported services)
   // Providers that produced at least one hit in the RUNNING recording — the "is
   // this service alive on this site" marker on the filter pills. Deliberately
@@ -91,8 +93,8 @@ const state = {
 
 // Filter pills are built from this order; only enabled or already-seen services
 // get a pill, so the bar carries nothing for a service you never record.
-const PROVIDER_ORDER = ['ga4', 'googleads', 'floodlight', 'meta', 'uet', 'tiktok', 'pinterest', 'linkedin', 'reddit', 'snapchat', 'openai', 'hubspot', 'criteo', 'taboola', 'outbrain', 'awin', 'jentis'];
-const PROVIDER_LABEL = { ga4: 'GA4', googleads: 'Google Ads', floodlight: 'Floodlight', meta: 'Meta', uet: 'Bing', tiktok: 'TikTok', pinterest: 'Pinterest', linkedin: 'LinkedIn', reddit: 'Reddit', snapchat: 'Snapchat', openai: 'OpenAI', hubspot: 'HubSpot', criteo: 'Criteo', taboola: 'Taboola', outbrain: 'Outbrain', awin: 'Awin', jentis: 'JENTIS' };
+const PROVIDER_ORDER = ['ga4', 'googleads', 'floodlight', 'meta', 'uet', 'tiktok', 'pinterest', 'linkedin', 'reddit', 'snapchat', 'openai', 'hubspot', 'criteo', 'taboola', 'outbrain', 'awin', 'seznam', 'jentis'];
+const PROVIDER_LABEL = { ga4: 'GA4', googleads: 'Google Ads', floodlight: 'Floodlight', meta: 'Meta', uet: 'Bing', tiktok: 'TikTok', pinterest: 'Pinterest', linkedin: 'LinkedIn', reddit: 'Reddit', snapchat: 'Snapchat', openai: 'OpenAI', hubspot: 'HubSpot', criteo: 'Criteo', taboola: 'Taboola', outbrain: 'Outbrain', awin: 'Awin', seznam: 'Seznam', jentis: 'JENTIS' };
 
 // --- helpers ---------------------------------------------------------------
 
@@ -233,6 +235,9 @@ function providerPills(r) {
     else if (r.eventType === 'event') pills.push('<span class="pill pill-ee" title="_jts.push({ track: &quot;event&quot; }) — name in event_name">custom event</span>');
     else if (r.flags && r.flags.unknownCommand) pills.push(`<span class="pill pill-ee" title="pushed command not in the documented list: ${escapeHtml((r.pushedCommands || []).join(', '))}">unknown command</span>`);
     return pills.join('');
+  }
+  if (r.provider === 'seznam') {
+    return '<span class="pill pill-seznam" title="Seznam Event Measurement (SEM) — sem.seznam.cz/rtgconv (loader l.seznam.cz/sul.js)">Seznam</span>';
   }
   if (r.provider === 'hubspot') {
     const pills = ['<span class="pill pill-hubspot" title="HubSpot — track.hubspot.com beacons (__ptq/__ptbe/__ptc) + Collected Forms">HubSpot</span>'];
@@ -429,6 +434,13 @@ function flagPills(r) {
     }
     return out.join('');
   }
+  if (r.provider === 'seznam') {
+    const f = r.flags || {};
+    if (r.revenue) out.push(revenuePill(r.revenue, 'event_data.value / event_data.currency'));
+    if (r.orderId) out.push(`<span class="pill pill-event" title="event_data.order_id: ${escapeHtml(r.orderId)}">order: ${escapeHtml(clip(r.orderId))}</span>`);
+    if (f.itemCount) out.push(`<span class="pill pill-ep" title="${f.itemCount} item(s) in event_data.contents">items ×${f.itemCount}</span>`);
+    return out.join('');
+  }
   if (r.provider === 'openai') {
     const f = r.flags || {};
     const d = r.diagnostic;
@@ -509,6 +521,14 @@ function consentPills(r) {
     parts.forEach(([, cls, label], i) => out.push(`<span class="pill ${cls}" title="${escapeHtml(tip)}">${i ? '' : 'vendors '}${label}</span>`));
     return out.join('');
   }
+  if (r.provider === 'seznam') {
+    // consent_mode names the purposes in full; all five are in the detail.
+    const c = r.consent;
+    if (!c) return '';
+    if (c.adStorage)        out.push(`<span class="pill ${consentStateCls(c.adStorage)}" title="consent_mode.ad_storage">ad: ${escapeHtml(c.adStorage)}</span>`);
+    if (c.analyticsStorage) out.push(`<span class="pill ${consentStateCls(c.analyticsStorage)}" title="consent_mode.analytics_storage">analytics: ${escapeHtml(c.analyticsStorage)}</span>`);
+    return out.join('');
+  }
   const consent = r.consent;
   if (!consent) return '';
   if (consent.adStorage)        out.push(`<span class="pill ${consentStateCls(consent.adStorage)}" title="ad_storage (gcs)">ad: ${escapeHtml(consent.adStorage)}</span>`);
@@ -582,6 +602,10 @@ function summaryPills(r) {
     if (r.userData && Object.keys(r.userData).some((k) => k.startsWith('in.'))) {
       pills.push('<span class="pill pill-ud" title="user data passed to oaiq(&quot;init&quot;, { user }) by the site itself (user.in)">init user data</span>');
     }
+  } else if (r.provider === 'seznam') {
+    if (r.flags && r.flags.userData) {
+      pills.push('<span class="pill pill-em" title="Identifiers in user_ids.user_data (set with SEM(&quot;updateUserData&quot;, …))">user data</span>');
+    }
   } else if (r.em) {
     pills.push('<span class="pill pill-em" title="Request carries an em parameter (hashed enhanced-conversion identifiers)">em</span>');
   }
@@ -623,6 +647,7 @@ const PII_SECTION_TITLE = {
   criteo: 'PII / user data (setEmail — cleartext)',
   taboola: 'PII / identity (unified_id)',
   openai: 'PII / user data (init vs. automatic matching)',
+  seznam: 'PII / user data (user_ids.user_data)',
 };
 
 // The one place PII surfaces in the details: every user-data field a request
@@ -1180,6 +1205,45 @@ function detailHtml(r) {
     if (r._transports && r._transports.length > 1) {
       extras += section(`sent ${r._transports.length}×`, kvTable([['copies', r._transports.join(' · ')]]));
     }
+  } else if (r.provider === 'seznam') {
+    meta = [
+      ['event (event_name)', r.event],
+      ['event type', r.eventType],
+      ['SEM ID (sem_id)', r.semId],
+      ['order id (order_id)', r.orderId],
+      ['page view id (pvid)', r.pageViewId],
+      ['device id (udid)', r.deviceId],
+      ['sid', r.sid],
+      ['library (api)', r.library],
+      ['schema version', r.schemaVersion],
+      ['transport', r.transport], ['method', r.method],
+      ['page url (event_url)', r.pageUrl],
+      ['request url', r.effectiveUrl],
+    ].filter(([, v]) => v != null && v !== '');
+
+    if (r.revenue) {
+      extras += section('value', kvTable([['value', `${r.revenue.value}${r.revenue.currency ? ' ' + r.revenue.currency : ''}`]]));
+    }
+    if (Array.isArray(r.contents) && r.contents.length) {
+      const rows = r.contents.map((c, i) => {
+        const bits = [
+          c.id ? `#${c.id}` : null,
+          c.quantity ? `×${c.quantity}` : null,
+          c.unitPrice ? `unit price ${c.unitPrice}` : null,
+          c.category || null,
+        ].filter(Boolean).join('  ·  ');
+        return [`${i + 1}. ${c.name || c.id || '?'}`, bits];
+      });
+      extras += section(`contents (${r.contents.length})`, kvTable(rows, 'det-items'));
+    }
+    if (r.otherData) {
+      extras += section('other event_data fields', kvTable(Object.entries(r.otherData)));
+    }
+    if (r.consent) {
+      const LABEL = { adStorage: 'ad_storage', adUserData: 'ad_user_data', adPersonalization: 'ad_personalization', analyticsStorage: 'analytics_storage', functionalityStorage: 'functionality_storage' };
+      extras += section('Consent (consent_mode)', kvTable(Object.entries(r.consent).map(([k, v]) => [LABEL[k] || k, v])));
+    }
+    extras += piiSection(r);
   } else if (r.provider === 'openai') {
     const KIND = { 'oai::diagnostic': 'SDK diagnostic (not a marketing event)', 'openai::sdk_init': 'SDK lifecycle (not a marketing event)' };
     meta = [

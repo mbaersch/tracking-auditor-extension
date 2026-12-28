@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Seznam Event Measurement (SEM): test page</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, -apple-system, sans-serif; margin: 0 auto; max-width: 760px; padding: 16px; }
+  h1 { font-size: 1.35rem; }
+  h2 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
+  button { font: inherit; padding: .55rem .9rem; margin: 0 .4rem .5rem 0; cursor: pointer; }
+  pre { background: rgba(127,127,127,.12); padding: .75rem; white-space: pre-wrap; word-break: break-word; font-size: .85rem; min-height: 6rem; }
+  code { font-size: .9em; }
+</style>
+<script>
+  // No account is built in: open the page with ?sem=<24-character ID> of a test account.
+  // Without it sul.js is not loaded and nothing is sent.
+  window.SEM_TEST_ID = (function () {
+    var id = new URLSearchParams(location.search).get('sem') || '';
+    return /^[a-z0-9]{24}$/.test(id) ? id : null;
+  })();
+  if (window.SEM_TEST_ID) document.write('<script src="https://l.seznam.cz/sul.js?id=' + window.SEM_TEST_ID + '"><\/script>');
+</script>
+</head>
+<body>
+<h1>Seznam Event Measurement (SEM): test page</h1>
+<p>Loads the original <code>sul.js</code> and sends real browser requests to <code>sem.seznam.cz/rtgconv</code>. Open it with <code>?sem=&lt;24-character ID&gt;</code> of a test account; all data is made up. There are no other tags on this page.</p>
+<p>Consent starts as <b>denied</b>. Open the page with <code>?consent=granted</code> to start with consent granted.</p>
+
+<h2>Consent</h2>
+<button type="button" data-do="grant">Grant all</button>
+<button type="button" data-do="deny">Deny all</button>
+
+<h2>User data</h2>
+<button type="button" data-do="user">updateUserData (test@example.com)</button>
+
+<h2>Events</h2>
+<button type="button" data-do="PageView">PageView</button>
+<button type="button" data-do="ViewContent">ViewContent</button>
+<button type="button" data-do="AddToCart">AddToCart</button>
+<button type="button" data-do="InitiateCheckout">InitiateCheckout</button>
+<button type="button" data-do="Purchase">Purchase</button>
+<button type="button" data-do="Lead">Lead</button>
+<button type="button" data-do="Search">Search</button>
+
+<h2>Calls made by this page</h2>
+<pre id="log"></pre>
+<p>Docs: <a href="https://napoveda.sklik.cz/en/tracking-scripts/seznam-event-measurement-sem/event-reference/">SEM event reference</a></p>
+
+<script>
+(function () {
+  var log = document.getElementById('log');
+  function call() {
+    var args = [].slice.call(arguments), ok = typeof window.SEM === 'function';
+    log.textContent += (ok ? '' : '[sul.js not loaded] ') + 'SEM(' + args.map(function (a) { return JSON.stringify(a); }).join(', ') + ')\n';
+    if (ok) window.SEM.apply(window, args);
+  }
+  function consent(v) {
+    call('updateConsent', { consent_mode: { ad_storage: v, ad_user_data: v, ad_personalization: v, analytics_storage: v, functionality_storage: v } });
+  }
+  // unit_price includes VAT, value does not (SEM event reference).
+  function product() {
+    return { content_type: 'product', currency: 'CZK', value: 1000, contents: [{ id: 'TEST-1', quantity: 1, unit_price: 1210, content_name: 'Test product', content_category: 'Test | Category' }] };
+  }
+  var events = {
+    PageView: function () { call('track', 'PageView'); },
+    ViewContent: function () { call('track', 'ViewContent', product()); },
+    AddToCart: function () { call('track', 'AddToCart', product()); },
+    InitiateCheckout: function () { call('track', 'InitiateCheckout', product()); },
+    Purchase: function () {
+      var d = product();
+      d.order_id = 'TEST-' + Date.now(); d.value_tax = 210; d.delivery_type = 'CESKA_POSTA'; d.delivery_price = 121; d.payment_type = 'card';
+      call('track', 'Purchase', d);
+    },
+    Lead: function () { call('track', 'Lead', { currency: 'CZK', value: 100 }); },
+    Search: function () { call('track', 'Search', { search_string: 'test' }); },
+    grant: function () { consent('granted'); },
+    deny: function () { consent('denied'); },
+    user: function () { call('updateUserData', { em: 'test@example.com', ph: '+420601234567', fn: 'Max', ln: 'Mustermann' }); }
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-do]');
+    if (b) events[b.getAttribute('data-do')]();
+  });
+  consent(new URLSearchParams(location.search).get('consent') === 'granted' ? 'granted' : 'denied');
+  events.PageView();
+})();
+</script>
+</body>
+</html>
