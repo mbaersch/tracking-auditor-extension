@@ -96,6 +96,9 @@ const state = {
 const PROVIDER_ORDER = ['ga4', 'googleads', 'floodlight', 'meta', 'uet', 'tiktok', 'pinterest', 'linkedin', 'reddit', 'snapchat', 'openai', 'hubspot', 'criteo', 'taboola', 'outbrain', 'awin', 'seznam', 'jentis'];
 const PROVIDER_LABEL = { ga4: 'GA4', googleads: 'Google Ads', floodlight: 'Floodlight', meta: 'Meta', uet: 'Bing', tiktok: 'TikTok', pinterest: 'Pinterest', linkedin: 'LinkedIn', reddit: 'Reddit', snapchat: 'Snapchat', openai: 'OpenAI', hubspot: 'HubSpot', criteo: 'Criteo', taboola: 'Taboola', outbrain: 'Outbrain', awin: 'Awin', seznam: 'Seznam', jentis: 'JENTIS' };
 
+document.getElementById('emptyServices').textContent =
+  new Intl.ListFormat('en-US').format(PROVIDER_ORDER.map((p) => PROVIDER_LABEL[p]));
+
 // --- helpers ---------------------------------------------------------------
 
 function escapeHtml(s) {
