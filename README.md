@@ -148,6 +148,23 @@ SHA-1 / MD5). A terse note appears only when the form contradicts the algorithm 
 service requires; cleartext (e.g. HubSpot) is stated plainly as "not hashed". Reading
 only — no hash validation.
 
+**Failed hits.** A hit that did not get through carries a ⚠ pill: `HTTP 404` (any 4xx/5xx),
+`blocked` (e.g. by an ad blocker), `aborted` or `no response`, with the browser's reason in
+the tooltip, and its event name turns red. An aborted hit may still have reached the server, so its
+name keeps the normal color. No pill is not a promise of
+success: hits seen only through Deep Capture have no known outcome.
+
+**Export / import.** The toolbar exports the visible cards as a JSON file and opens such a
+file again, without recording anything. There are two exports:
+- **Complete**: every field as captured. **This can include personal data**, hashed or in plain
+  text, plus order ids and cookie ids. Do not pass it on unchecked.
+- **Redacted**: user data, order / transaction ids and user, device and click ids become
+  placeholders such as `redacted-3`. The same value always gets the same placeholder within a
+  file, so you can still see that two hits carry the same order. Events, values, consent,
+  account ids and the hash form of user data remain. Not recognized: plain text in a custom
+  parameter with an unsuspicious name, or an order number that appears only in a page URL.
+  Have a look at the file before you share it.
+
 **One hit, one card.** Many services fan a single user action out across several
 mirrored requests — Google Ads across its conversion / remarketing / measurement
 endpoints, Floodlight's `activity` + `activityi`, LinkedIn's `/collect` + `px4` mirror,
@@ -188,7 +205,10 @@ GitHub Actions runs `npm test` and this comparison on every push and pull reques
 
 ## Changelog
 
-Unreleased
+v1.4.0
+- **Failed hits are marked**: a request that was blocked, answered with 4xx/5xx, aborted or got no response carries a pill saying so, and the event name turns red (except for aborted hits, which may have arrived). Successful hits stay unmarked; Deep Capture hits have no known outcome and are never marked. If only one of several mirrored requests failed, the card says "mirror".
+- Hits that DevTools reports with an error but no connection were dropped as service-worker duplicates. That hid blocked hits, and also hits that arrived but whose response the page may not read (CORS, image pixels answered with a non-image). Only the actual duplicates are dropped now.
+- **Redacted export**: a second export button replaces user data, order ids and user / click ids with placeholders, so a capture can be shared.
 - Meta: a value sent unhashed in `ud[…]` / `aud[…]` was marked as hashed internally, and a hash in a second slot could hide it. It is now reported as "not hashed" whenever any slot carries plaintext. Empty slots no longer count as user data.
 - LinkedIn: unpacking a gzipped `/wa/` body stops at 5 MB, so a manipulated request can no longer fill up the memory.
 - Multipart bodies are read in linear time; a large manipulated body could block the panel for seconds.

@@ -18,6 +18,14 @@ unhiding anything.
 Changelog:
 -----------------
 
+v1.4.0
+- New service: Seznam Event Measurement (default "off"), the conversion tag of the Czech search engine Seznam. Contributed by František Bujnovský.
+- Failed hits are marked: blocked, HTTP 4xx/5xx, aborted or without a response, with the event name in red unless the hit may have arrived (aborted). Blocked hits used to be missing from the list altogether.
+- Hits that arrived but whose response the browser withholds from the page are no longer lost.
+- Redacted export: a second export button replaces user data, order ids and user / click ids with placeholders, so you can share a capture.
+- Meta: user data sent in plain text is reported as "not hashed" even if another slot carries a hash.
+- GA4: the Google Signals ping is labelled as such instead of "(no event name)".
+
 v1.3.0
 - New service: JENTIS (default "off"). It runs on a random subdomain per site, so it is recognized by its request body instead. One card per event or consent document, consent per vendor as pills, and events resent after the consent decision fold into one card. Products sent column-wise are zipped back into readable items.
 - Late hits now land on the page they belong to: a pagehide beacon or a final GA4 user_engagement that finishes after the next page loaded is moved back to the previous page when its own page URL says so.
