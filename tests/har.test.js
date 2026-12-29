@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isServiceWorkerPhantom, isTagGatewaySwIframe } from '../lib/har.js';
+import { isServiceWorkerPhantom, isTagGatewaySwIframe, requestFailure } from '../lib/har.js';
 
 // Shapes derived from cloudflare-sw.har: a page fires GA4 hits while a Cloudflare
 // service worker intercepts each fetch, so every hit shows up twice in DevTools —
@@ -58,6 +58,34 @@ test('filtering the full cloudflare-sw capture collapses 7 entries to 4 events',
     kept.map((e) => new URL(e.request.url).searchParams.get('en')),
     ['user_engagement', 'page_view', 'FormView', 'scroll'],
   );
+});
+
+// Measured in Chromium with a probe extension against a local server (2026-12-29):
+// none of these has a serverIPAddress or connection, just like the phantom.
+const bare = (status, _error, statusText = '') => ({ serverIPAddress: '', request: {}, response: { status, statusText, _error } });
+
+test('failed or response-blocked hits without a connection are not phantoms', () => {
+  for (const [status, error] of [
+    [0, 'net::ERR_BLOCKED_BY_CLIENT'], [0, 'net::ERR_NAME_NOT_RESOLVED'], [0, 'net::ERR_ABORTED'], [0, 'net::ERR_EMPTY_RESPONSE'],
+    [200, 'net::ERR_FAILED'],             // CORS: arrived, response withheld
+    [200, 'net::ERR_BLOCKED_BY_ORB'],     // image pixel answered with a non-image
+  ]) assert.equal(isServiceWorkerPhantom(bare(status, error)), false, `${status} ${error}`);
+});
+
+test('requestFailure: only hits that did not get through are flagged', () => {
+  const label = (...a) => requestFailure(bare(...a))?.label ?? null;
+  assert.equal(label(404, undefined, 'Not Found'), 'HTTP 404');
+  assert.equal(label(404, 'net::ERR_BLOCKED_BY_ORB'), 'HTTP 404');
+  assert.equal(label(500), 'HTTP 500');
+  assert.equal(label(0, 'net::ERR_BLOCKED_BY_CLIENT'), 'blocked');
+  assert.equal(label(0, 'net::ERR_ABORTED'), 'aborted');
+  assert.equal(label(0, 'net::ERR_NAME_NOT_RESOLVED'), 'no response');
+  assert.equal(label(0, ''), 'no response');                       // image stopped by CSP
+  for (const ok of [[200], [204], [302], [204, 'net::ERR_ABORTED'], [200, 'net::ERR_FAILED'], [200, 'net::ERR_BLOCKED_BY_ORB'], [0]]) {
+    assert.equal(label(...ok), null, ok.join(' '));
+  }
+  assert.equal(requestFailure(null), null);
+  assert.equal(requestFailure({ request: {} }), null);
 });
 
 test('missing/empty entry is handled gracefully', () => {

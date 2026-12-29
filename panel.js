@@ -19,7 +19,7 @@ import { parseAwinRequest } from './lib/awin.js';
 import { parseOpenAiRequest } from './lib/openai.js';
 import { parseJentisRequest } from './lib/jentis.js';
 import { parseSeznamRequest } from './lib/seznam.js';
-import { isServiceWorkerPhantom, isTagGatewaySwIframe } from './lib/har.js';
+import { isServiceWorkerPhantom, isTagGatewaySwIframe, requestFailure } from './lib/har.js';
 import { isTaggrsRequest, decodeTaggrsRequest, looksLikeTaggrsLoader, extractTaggrsKey } from './lib/taggrs.js';
 import { parseStapeDataClient } from './lib/stapedata.js';
 import { algoLabel, algoNote } from './lib/params.js';
@@ -272,6 +272,18 @@ function taggrsPill(r) {
 function revenuePill(rev, tip, suffix = '') {
   const amount = `${escapeHtml(clip(rev.value))}${rev.currency ? ' ' + escapeHtml(clip(rev.currency, 8)) : ''}`;
   return `<span class="pill pill-conversion" title="${tip}">revenue: ${amount}${suffix}</span>`;
+}
+
+// Only trouble is marked; a hit without this pill is not claimed to be fine
+// (Deep Capture hits carry no outcome at all).
+function failurePill(r) {
+  if (r._failure) {
+    return `<span class="pill pill-fail" title="${escapeHtml(r._failure.detail)}">⚠ ${escapeHtml(r._failure.label)}</span>`;
+  }
+  if (r._partialFailure) {
+    return `<span class="pill pill-fail-part" title="at least one mirror of this hit failed (${escapeHtml(r._partialFailure.label)}: ${escapeHtml(r._partialFailure.detail)}), another one got through">⚠ mirror: ${escapeHtml(r._partialFailure.label)}</span>`;
+  }
+  return '';
 }
 
 function flagPills(r) {
@@ -1356,6 +1368,9 @@ function detailHtml(r) {
   const bSection = (r.bodyParams && Object.keys(r.bodyParams).length)
     ? section('Body parameters', `<table class="det-table">${paramRows(r.bodyParams)}</table>`) : '';
 
+  const failure = r._failure || r._partialFailure;
+  if (failure) extras = section(r._failure ? 'Request failed' : 'One mirror failed', kvTable([[failure.label, failure.detail]])) + extras;
+
   return `<div class="ev-detail" hidden>
     ${kvTable(meta)}
     ${extras}${qSection}${bSection}
@@ -1366,6 +1381,7 @@ function detailHtml(r) {
 
 function buildSearchText(r) {
   const bits = [r.provider, eventName(r), accountId(r), r.host, docLocation(r)];
+  if (r._failure) bits.push(r._failure.label);
   if (r._source === 'worker') bits.push('service worker');   // matches the ⚡ badge label in free-text search
   if (r.provider === 'googleads') {
     // Mirror the manual "filter the network tab by AW-xxxxx / bare xxxxx / label" workflow.
@@ -1457,15 +1473,16 @@ function cardInnerHtml(r) {
     </div>
     <div class="ev-name">${escapeHtml(eventName(r) || '(no event name)')}</div>
     ${dl ? `<div class="ev-dl" title="document location (dl)">${escapeHtml(dl)}</div>` : ''}
-    <div class="ev-pills">${providerPills(r)}${taggrsPill(r)}${flagPills(r)}${consentPills(r)}</div>
+    <div class="ev-pills">${failurePill(r)}${providerPills(r)}${taggrsPill(r)}${flagPills(r)}${consentPills(r)}</div>
     ${summaryPills(r) ? `<div class="ev-summary">${summaryPills(r)}</div>` : ''}
     ${detailHtml(r)}`;
 }
 
-// Card element classes: provider + transport, plus ev-alert for the synthetic
-// silent-pixel warning so its title can be flagged in red.
+// ev-alert turns the event name red: the silent-pixel warning and hits that did
+// not get through. Not for "aborted", which may still have reached the server.
 function cardClass(r) {
-  return `ev p-${r.provider} t-${r.transport}${r.signalType === 'config-no-event' ? ' ev-alert' : ''}`;
+  const alert = r.signalType === 'config-no-event' || (r._failure && r._failure.label !== 'aborted');
+  return `ev p-${r.provider} t-${r.transport}${alert ? ' ev-alert' : ''}`;
 }
 
 function appendEventDom(block, r) {
@@ -1563,14 +1580,14 @@ function onRequest(harEntry) {
   // webRequest copy of it). A hit both sources see is shown once — via DevTools,
   // the richer feed. See noteDevtoolsSeen / the webRequest port handler below.
   noteDevtoolsSeen(req.method, req.url);
-  ingestRequest({ url: req.url, method: req.method, postData: req.postData }, ts, 'devtools');
+  ingestRequest({ url: req.url, method: req.method, postData: req.postData, failure: requestFailure(harEntry) }, ts, 'devtools');
 }
 
 // Shared processing core for a single request, fed by both capture sources: the
 // DevTools network feed (source 'devtools') and the webRequest fallback that
-// catches worker-dispatched hits (source 'worker'). req is { url, method, postData }
+// catches worker-dispatched hits (source 'worker'). req is { url, method, postData, failure }
 // where postData is a HAR-style {text} object or a plain string — extractParams
-// accepts either.
+// accepts either; failure is absent for 'worker' hits, whose outcome is unknown.
 function ingestRequest(req, ts, source) {
   // Environmental signal (not a tracking hit): a first-party Tag Gateway service
   // worker. Flag it so the user knows some hits may be dispatched invisibly.
@@ -1585,7 +1602,8 @@ function ingestRequest(req, ts, source) {
   // Meta pixel-init signal (silent-pixel detection): the config fetch is not a
   // tracking event, so no parser claims it. When Meta recording is on, register
   // it and arm the 2s "did an event follow?" check.
-  if (state.record.meta) {
+  // A failed config fetch is no anchor: the pixel never got to initialise.
+  if (state.record.meta && !req.failure) {
     const sig = parseMetaSignal(req.url);
     if (sig) { registerMetaSignal(currentBlock(), sig, ts); return; }
   }
@@ -1660,7 +1678,7 @@ function decodeTaggrsAndCommit(block, req, ts, source, key) {
         r._taggrs = { host: dec.host, clientId: dec.clientId, endpoint: dec.endpoint, cipherU: dec.cipherU, cipherB: dec.cipherB };
         // Pass the opaque envelope endpoint as the "original" so the detail shows
         // the encrypted destination; effectiveUrl already holds the decrypted URL.
-        commitRecord(b, r, { url: dec.endpoint, method: dec.method, postData: dec.postData }, ts);
+        commitRecord(b, r, { url: dec.endpoint, method: dec.method, postData: dec.postData, failure: req.failure }, ts);
       }
     })
     .catch(() => { /* wrong key / auth-tag failure → not decodable, drop silently */ });
@@ -1696,6 +1714,7 @@ function commitRecord(block, r, req, ts) {
   r.method = req.method || r.method;
   r._originalUrl = req.url;
   r._ts = ts;
+  if (req.failure) r._failure = req.failure;
   r._search = buildSearchText(r);
   // A real Meta /tr/ event clears any pending / shown silent-pixel warning for
   // its pixel id (before the collapse return, so it always registers).
@@ -1722,12 +1741,19 @@ function mergeTransport(existing, incoming) {
   if (incoming._transportLabel && !existing._transports.includes(incoming._transportLabel)) {
     existing._transports.push(incoming._transportLabel);
   }
+  // One mirror getting through means the signal arrived, so a failure only stays
+  // the card's verdict while every mirror failed.
+  const allFailed = existing._failure && incoming._failure;
+  const partial = !allFailed && (existing._partialFailure || existing._failure || incoming._failure);
+  const failure = allFailed ? existing._failure : null;
   if ((incoming._transportRank || 0) > (existing._transportRank || 0)) {
     const keep = { _el: existing._el, _ts: existing._ts, _transports: existing._transports, _collapseKey: existing._collapseKey };
     const mergedSearch = `${existing._search || ''} ${incoming._search || ''}`;
     Object.assign(existing, incoming, keep);
     existing._search = mergedSearch;
   }
+  existing._failure = failure;
+  existing._partialFailure = partial || null;
   rerenderCard(existing);
 }
 
