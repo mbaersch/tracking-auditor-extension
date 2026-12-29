@@ -104,6 +104,12 @@ Awin:
 - Sale
 - Product-level tracking
 
+Seznam Event Measurement (SEM, off by default):
+- `POST sem.seznam.cz/rtgconv`, one card per event, named by `event_name`
+- SEM ID (`sem_id`), value / currency / order id and `contents` items
+- Consent per purpose (`consent_mode`)
+- User data from `updateUserData` (`user_ids.user_data`)
+
 JENTIS (off by default):
 - Recognised by its request body — every instance runs on its own random subdomain
 - Page views, custom events (`track: "event"`), e-commerce commands, the client's own events (scroll, engagement, new user / session)
@@ -185,6 +191,7 @@ Unreleased
 - Meta: a value sent unhashed in `ud[…]` / `aud[…]` was marked as hashed internally, and a hash in a second slot could hide it. It is now reported as "not hashed" whenever any slot carries plaintext. Empty slots no longer count as user data.
 - LinkedIn: unpacking a gzipped `/wa/` body stops at 5 MB, so a manipulated request can no longer fill up the memory.
 - Multipart bodies are read in linear time; a large manipulated body could block the panel for seconds.
+- **Seznam Event Measurement (SEM)** (off by default), the conversion tag of the Czech search engine Seznam: every `POST sem.seznam.cz/rtgconv` is a card named by `event_name`, with the SEM ID (`event_data.sem_id`), value, currency, order id, `contents` items, the five `consent_mode` purposes and the user data set with `updateUserData` (`user_ids.user_data`), with its hash form. Other `event_data` fields are listed as sent. The loader `l.seznam.cz/sul.js` is not a hit and gets no card. Test page: `test-pages/seznam-sem.html`.
 
 v1.3.1
 - GA4: the **Google Signals** ping the GA4 tag sends to `stats.g.doubleclick.net/g/collect` (same `tid=G-…`, no event name) was shown as a GA4 card with "(no event name)". It is now labelled "Google Signals ping" with a "Google Signals" pill.

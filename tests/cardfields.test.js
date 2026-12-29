@@ -30,6 +30,10 @@ test('accountId / accountTitle per provider', () => {
   assert.equal(accountId({ provider: 'jentis', account: 'example-com.live' }), 'example-com.live');
   assert.equal(accountTitle({ provider: 'jentis' }), 'JENTIS account');
   assert.equal(eventName({ provider: 'jentis', event: 'order' }), 'order');
+  assert.equal(accountId({ provider: 'seznam', semId: 'abc123def456ghi789jkl012' }), 'abc123def456ghi789jkl012');
+  assert.equal(accountTitle({ provider: 'seznam' }), 'SEM ID (sem_id)');
+  assert.equal(eventName({ provider: 'seznam', event: 'Purchase' }), 'Purchase');
+  assert.equal(docLocation({ provider: 'seznam', pageUrl: 'https://www.example.com/' }), 'https://www.example.com/');
 });
 
 test('eventName: plain and special cases', () => {
@@ -76,6 +80,6 @@ test('unknown provider falls back to GA4-style (tid / Measurement ID / en / dl)'
 
 test('every registered PARSER provider has a descriptor', () => {
   const providers = ['ga4', 'meta', 'uet', 'tiktok', 'pinterest', 'googleads', 'floodlight',
-    'linkedin', 'reddit', 'snapchat', 'openai', 'hubspot', 'criteo', 'taboola', 'outbrain', 'awin', 'jentis'];
+    'linkedin', 'reddit', 'snapchat', 'openai', 'hubspot', 'criteo', 'taboola', 'outbrain', 'awin', 'seznam', 'jentis'];
   for (const p of providers) assert.ok(CARD_FIELDS[p], `missing descriptor for ${p}`);
 });

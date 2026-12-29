@@ -33,6 +33,7 @@
       --card-awin:      #f5f3ff;   /* violet tint — affiliate; distinct from Criteo's periwinkle */
       --card-openai:    #eef0f3;   /* cool graphite — the one neutral tint, matching a black/white brand */
       --card-jentis:    #e8f1ff;   /* cobalt tint — server-side platform, bluer than LinkedIn's azure */
+      --card-seznam:    #f6ecea;   /* brick — Seznam red, greyer than Pinterest's red */
       --text: #1e293b;
       --text-muted: #64748b;
       --text-faint: #94a3b8;
@@ -79,6 +80,7 @@
       --card-awin:      #241a33;   /* violet */
       --card-openai:    #23262c;   /* cool graphite */
       --card-jentis:    #142035;   /* cobalt */
+      --card-seznam:    #2b1a18;   /* brick */
         --text: #e2e8f0;
         --text-muted: #94a3b8;
         --text-faint: #64748b;
@@ -221,6 +223,7 @@
     .ev.p-awin { background: var(--card-awin); }
     .ev.p-openai { background: var(--card-openai); }
     .ev.p-jentis { background: var(--card-jentis); }
+    .ev.p-seznam { background: var(--card-seznam); }
     .ev.t-stape-b64, .ev.t-custom-path { background: var(--surface-warm-hover); }
     /* Color-code cards OFF (Advanced): every card falls back to the neutral
        surface so a busy mixed stream stops competing for attention; the provider
@@ -263,6 +266,8 @@
     /* Black with white text — TikTok's black pill is set apart by its cyan text. */
     .pill-openai    { background: #0d0d0d; color: #fff; }
     .pill-jentis    { background: #1d4ed8; color: #fff; }
+    /* Seznam red, darkened so it stays apart from Pinterest's #e60023. */
+    .pill-seznam    { background: #a50f14; color: #fff; }
     .pill-consent-info { background: #ede9fe; color: #5b21b6; }
     .pill-em       { background: #dbeafe; color: #1e40af; }
     .pill-ud       { background: #e2e8f0; color: #475569; }
@@ -332,8 +337,9 @@
         <label><input type="checkbox" data-rec="taboola"> Taboola</label>
         <label><input type="checkbox" data-rec="outbrain"> Outbrain</label>
         <label><input type="checkbox" data-rec="awin"> Awin</label>
+        <label><input type="checkbox" data-rec="seznam"> Seznam</label>
         <label><input type="checkbox" data-rec="jentis"> JENTIS</label>
-        <span class="ctl-hint">which services are captured (applies to new hits) — Criteo / Taboola / Outbrain / Awin / JENTIS are off by default</span>
+        <span class="ctl-hint">which services are captured (applies to new hits) — Criteo / Taboola / Outbrain / Awin / Seznam / JENTIS are off by default</span>
       </div>
       <div class="ctl-row">
         <span class="ctl-label">Advanced</span>
