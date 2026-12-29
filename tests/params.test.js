@@ -43,6 +43,7 @@ test('algoNote only fires on a recognised-but-wrong algo', () => {
   // MD5 on a SHA-256-only provider → note.
   assert.equal(algoNote('snapchat', 'md5'), 'expects SHA-256');
   assert.equal(algoNote('reddit', 'sha1'), 'expects SHA-256');
+  assert.equal(algoNote('seznam', 'md5'), 'expects SHA-256');
   // Pinterest accepts all three → never a note.
   assert.equal(algoNote('pinterest', 'md5'), '');
   assert.equal(algoNote('pinterest', 'sha1'), '');
