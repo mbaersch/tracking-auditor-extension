@@ -311,8 +311,11 @@
       <button id="recordBtn">Record</button>
       <button id="clearBtn">Clear</button>
       <button id="settingsBtn" class="icon-btn" title="Capture settings — which services are recorded">⚙</button>
-      <button id="exportBtn" class="icon-btn" title="Export the currently visible events to a JSON file">
+      <button id="exportBtn" class="icon-btn" title="Export the currently visible events to a JSON file — complete, including any user data in the hits">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v7"/><path d="M5 6.5 8 9.5l3-3"/><path d="M3 13h10"/></svg>
+      </button>
+      <button id="exportRedactedBtn" class="icon-btn" title="Export for sharing — user data, order ids and user / click ids are replaced by placeholders" aria-label="Export redacted">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5v5"/><path d="M5.5 4.5 8 7l2.5-2.5"/><path d="M2.5 14h11"/><rect x="2.5" y="9" width="11" height="2.5" fill="currentColor" stroke="none"/></svg>
       </button>
       <button id="importBtn" class="icon-btn" title="Open a previously exported JSON capture">
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.5v-7"/><path d="M5 5.5 8 2.5l3 3"/><path d="M3 13h10"/></svg>

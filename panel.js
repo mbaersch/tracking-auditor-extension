@@ -22,6 +22,7 @@ import { parseSeznamRequest } from './lib/seznam.js';
 import { isServiceWorkerPhantom, isTagGatewaySwIframe, requestFailure } from './lib/har.js';
 import { isTaggrsRequest, decodeTaggrsRequest, looksLikeTaggrsLoader, extractTaggrsKey } from './lib/taggrs.js';
 import { parseStapeDataClient } from './lib/stapedata.js';
+import { redactBlocks } from './lib/redact.js';
 import { algoLabel, algoNote } from './lib/params.js';
 import { eventName, accountId, accountTitle, docLocation } from './lib/cardfields.js';
 import { clip, idList } from './lib/pilltext.js';
@@ -31,6 +32,7 @@ import { routeByPageUrl } from './lib/pageroute.js';
 const recordBtn = document.getElementById('recordBtn');
 const clearBtn  = document.getElementById('clearBtn');
 const exportBtn = document.getElementById('exportBtn');
+const exportRedactedBtn = document.getElementById('exportRedactedBtn');
 const importBtn = document.getElementById('importBtn');
 const importFile = document.getElementById('importFile');
 const recDot    = document.getElementById('recDot');
@@ -2066,24 +2068,31 @@ function captureTimestamp() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-exportBtn.addEventListener('click', () => {
-  const blocks = [];
+function exportCapture(redacted) {
+  let blocks = [];
   for (const b of state.blocks) {
     const events = b.events.filter(cardMatchesFilter).map(recordForExport);
     if (events.length) blocks.push({ navUrl: b.navUrl, navTime: b.navTime, events });
   }
   if (!blocks.length) { alert('No visible events to export.'); return; }
-  const payload = { type: CAPTURE_TYPE, version: 1, exportedAt: new Date().toISOString(), blocks };
+  if (redacted) {
+    blocks = redactBlocks(blocks);
+    for (const b of blocks) for (const r of b.events) r._search = buildSearchText(r);
+  }
+  const payload = { type: CAPTURE_TYPE, version: 1, exportedAt: new Date().toISOString(), redacted, blocks };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${captureDomain()}_${captureTimestamp()}.json`;
+  a.download = `${captureDomain()}_${captureTimestamp()}${redacted ? '_redacted' : ''}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-});
+}
+
+exportBtn.addEventListener('click', () => exportCapture(false));
+exportRedactedBtn.addEventListener('click', () => exportCapture(true));
 
 // Rebuild the view from a loaded capture. Recording is stopped (reader mode) and
 // the current blocks are replaced; the active display filter still applies, so

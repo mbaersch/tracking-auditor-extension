@@ -69,6 +69,11 @@ capture is serialized to a JSON file and saved to the user's own computer via th
 browser's normal download mechanism. The file goes nowhere else. No export happens 
 automatically.
 
+The complete export contains the requests as captured, including any personal data in them.
+A second button exports a **redacted** copy in which user data, order ids and user / click ids
+are replaced by placeholders. The masking is done locally and is a best effort: check the
+file before sharing it.
+
 ### About Deep Capture
 Some tracking hits are dispatched from a website's *service worker* (for example
 first-party server-side GTM / Google Tag Gateway, Cloudflare edge workers, or Bing UET).
