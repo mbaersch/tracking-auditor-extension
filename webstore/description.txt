@@ -53,19 +53,3 @@ v1.0.1
 - Optimized handling for first-party detection
 - new option to switch off background color-coding for different vendors
  
-v0.9.0
-- added Hubspot tracking 
-- PII / user-data block in request details
-- Service-worker notice: detects the Google Tag Gateway first-party service-worker loader and shows a compact per-block strip — hits may be dispatched from the worker and stay invisible to the page-scoped DevTools network. UI-only (not a card), with a "mute for session" link
-- Deep Capture (service-worker / edge hits): an opt-in mode that adds a second capture source via `chrome.webRequest` (in a new background service worker), catching tracking hits dispatched from a service worker's own scope — first-party Google Tag Gateway, Cloudflare edge, and Bing UET
-- Newest-first ordering: new hits and page-load blocks are inserted at the top instead of the bottom, so the freshest hit stays in view and Chrome's scroll anchoring keeps whatever you're reading in place. The "follow" auto-scroll toggle is removed as redundant 
-- Meta silent-pixel warning: a pixel can initialise yet send no  tracking events occur — a silent tracking failure, typically caused by Meta's traffic-permission settings 
-- GA4 e-commerce items: product params are decoded into readable fields 
-
-v0.7.2
-- Service-worker de-duplication: when a service worker (e.g. Cloudflare Zaraz) intercepts a page's `fetch()`, DevTools surfaces the hit twice — the aborted page-side request that never reached the network, plus the worker's real outgoing request. The aborted phantom (network error and no server connection) is now dropped, so each logical hit counts once
-
-v0.7.1
-- Added Reddit Pixel and Snapchat Pixel
-- The `/wa/` enhanced-conversions POST from LinkedIn is now decoded asynchronously into its own card with hashed email, Signal Type and collected IDs.
-- UI improvements
